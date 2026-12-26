@@ -1,0 +1,21 @@
+{
+  "rule_id": "fin_failed_or_ambiguous_suppress",
+  "schema_version": 1,
+  "ruleset": "default",
+  "priority": 90,
+  "enabled": true,
+  "source_refs": ["@ecocash", "@innbucks", "@omari", "@nmbconnect"],
+  "body_match": {
+    "kind": "regex",
+    "value": "(failed|declined|unsuccessful|reversed|cancelled|not\\s+successful|pending|processing)",
+    "case_sensitive": false
+  },
+  "match_logic": "any",
+  "actions": [
+    { "type": "noop_learn", "category": "financial_event_unclassified" }
+  ],
+  "stop_on_match": true,
+  "requires_confirmation": true,
+  "version": 1,
+  "description": "Failed, reversed, or pending wording never creates a successful entry. Pending creates a review item via the financial classifier."
+}

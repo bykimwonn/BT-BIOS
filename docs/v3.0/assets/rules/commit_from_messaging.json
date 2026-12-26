@@ -1,0 +1,27 @@
+{
+  "rule_id": "commit_from_messaging",
+  "schema_version": 1,
+  "ruleset": "default",
+  "priority": 200,
+  "enabled": true,
+  "source_refs": ["@whatsapp", "@google_messages", "@gmail"],
+  "body_match": {
+    "kind": "regex",
+    "value": "(by|before|due)\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|\\d{1,2}[/-]\\d{1,2})",
+    "case_sensitive": false
+  },
+  "match_logic": "all",
+  "actions": [
+    {
+      "type": "commitment_create",
+      "who_group": null,
+      "what_group": 0,
+      "due_group": null,
+      "source": "rule"
+    }
+  ],
+  "stop_on_match": false,
+  "requires_confirmation": true,
+  "version": 1,
+  "description": "Deterministic commitment hint. Always PENDING; AI may enrich only if the rule defers."
+}

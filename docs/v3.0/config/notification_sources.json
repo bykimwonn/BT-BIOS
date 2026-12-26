@@ -1,0 +1,142 @@
+{
+  "config_version": 1,
+  "schema": "btbios.notification_sources.v1",
+  "sources": [
+    {
+      "id": "whatsapp",
+      "label": "WhatsApp",
+      "package_candidates": ["com.whatsapp"],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules", "learning"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "whatsapp_business",
+      "label": "WhatsApp Business",
+      "package_candidates": ["com.whatsapp.w4b"],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules", "learning"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "google_messages",
+      "label": "Google Messages",
+      "package_candidates": ["com.google.android.apps.messaging"],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules", "learning"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "gmail",
+      "label": "Gmail",
+      "package_candidates": ["com.google.android.gm"],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "ecocash",
+      "label": "EcoCash",
+      "package_candidates": [
+        "zw.ecocash.ecocash",
+        "com.ecocash.ecocash",
+        "zw.co.ecocash"
+      ],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "ecocash_superapp",
+      "label": "EcoCash SuperApp",
+      "package_candidates": [
+        "com.ecocash.superapp",
+        "zw.ecocash.superapp"
+      ],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "innbucks",
+      "label": "InnBucks",
+      "package_candidates": [
+        "com.innbucks",
+        "zw.co.innbucks",
+        "zw.innbucks"
+      ],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "omari",
+      "label": "O'mari",
+      "package_candidates": [
+        "com.omari",
+        "zw.co.omari",
+        "com.omari.bank"
+      ],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    },
+    {
+      "id": "nmbconnect",
+      "label": "NMBConnect",
+      "package_candidates": [
+        "com.nmbconnect",
+        "zw.co.nmbconnect",
+        "com.nmb.nmbconnect"
+      ],
+      "verified": false,
+      "verification_method": "adb-shell-dumpsys-notification",
+      "evidence": null,
+      "enabled": false,
+      "enabled_requires_verification": true,
+      "purposes": ["rules"],
+      "sender_allowlist": [],
+      "retention_days": 30
+    }
+  ]
+}

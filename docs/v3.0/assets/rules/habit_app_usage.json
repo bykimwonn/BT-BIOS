@@ -1,0 +1,16 @@
+{
+  "rule_id": "habit_app_usage",
+  "schema_version": 1,
+  "ruleset": "default",
+  "priority": 300,
+  "enabled": true,
+  "source_packages": [],
+  "match_logic": "all",
+  "actions": [
+    { "type": "habit_signal", "category": "app_usage", "weight": 1 }
+  ],
+  "stop_on_match": true,
+  "requires_confirmation": false,
+  "version": 1,
+  "description": "Usage transitions feed the learning engine; no habit is promoted without the statistical gate."
+}

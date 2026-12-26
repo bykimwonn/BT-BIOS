@@ -1,0 +1,31 @@
+# Android / Gradle
+*.iml
+.gradle/
+/local.properties
+/.idea/
+/.cxx/
+/captures
+.externalNativeBuild
+build/
+**/build/
+
+# OS / editor
+.DS_Store
+*.swp
+*~
+
+# Secrets (never commit)
+*.keystore
+*.jks
+*.pem
+*.key
+secrets.properties
+
+# Local configuration overrides
+local.properties
+app/src/main/assets/rules/local_*.json
+
+# Test / benchmark outputs
+/benchmark/build/
+**/build/reports/
+**/build/outputs/
