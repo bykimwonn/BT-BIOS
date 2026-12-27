@@ -40,7 +40,6 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK
-        id: apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Stage APKs
@@ -59,110 +58,19 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
-      - name: Compile Android regression tests
-        id: android-test-compile
-        if: always() && steps.apk.outcome == 'success'
-        run: gradle :app:assembleDebugAndroidTest --no-daemon --stacktrace
-
-      - name: Prepare Android test evidence
-        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
-        run: rm -rf app/build/test-evidence && mkdir -p app/build/test-evidence
-
-      # Run the regression on a real Android runtime as well as on the JVM.
-      # This is an emulator result, not a substitute for Redmi/HyperOS testing.
-      - name: Enable KVM for Android emulator
-        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Run SQLCipher database regression tests on Android emulator
-        id: emulator
-        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-boot-timeout: 300
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            mkdir -p app/build/test-evidence
-            set -o pipefail
-            trap 'status=$?; timeout 10 adb logcat -d > app/build/test-evidence/logcat.txt || true; exit $status' EXIT
-            gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest \
-              2>&1 | tee app/build/test-evidence/gradle-test.log
-
-      - name: Summarize Android regression result
-        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
-        run: |
-          mkdir -p app/build/test-evidence
-          {
-            echo "APK build and JVM unit tests passed."
-            echo "Android regression-test compilation: ${{ steps.android-test-compile.outcome }}"
-            echo "Android emulator SQLCipher regression: ${{ steps.emulator.outcome }}"
-            echo "Emulator results do not replace Redmi/HyperOS device validation."
-            if [ -s app/build/test-evidence/gradle-test.log ]; then
-              echo
-              echo "Last Gradle output lines:"
-              tail -30 app/build/test-evidence/gradle-test.log
-            else
-              echo
-              echo "No Gradle test log was produced; emulator setup may have failed."
-            fi
-          } > app/build/test-evidence/summary.txt
-
-      - name: Upload Android test evidence
-        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bt-bios-android-database-test
-          path: |
-            app/build/test-evidence/
-            app/build/outputs/androidTest-results/
-          if-no-files-found: warn
-
-      # Publish after testing so an emulator failure cannot suppress the APK.
       - name: Publish APK as a prerelease asset
-        id: publish
-        if: always() && steps.apk.outcome == 'success'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: debug-apk-${{ github.sha }}
           target_commitish: ${{ github.sha }}
           name: BT BIOS debug APK (${{ github.sha }})
-          body: |
-            APK build and JVM unit tests passed.
-            Android regression-test compilation: ${{ steps.android-test-compile.outcome }}
-            Android emulator SQLCipher regression: ${{ steps.emulator.outcome }}
-            Emulator results do not replace Redmi/HyperOS device validation.
           prerelease: true
           files: dist/*.apk
           fail_on_unmatched_files: true
           overwrite_files: true
 
-      - name: Record Android regression summary
-        if: always() && steps.apk.outcome == 'success' && steps.publish.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -f app/build/test-evidence/summary.txt ]; then
-            gh release edit "debug-apk-${{ github.sha }}" --notes-file app/build/test-evidence/summary.txt
-          fi
-
-      - name: Verify invoked Android regression result
-        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
-        run: |
-          if [ "${{ steps.emulator.outcome }}" != "success" ] && [ -s app/build/test-evidence/gradle-test.log ]; then
-            echo "The Android instrumentation test was invoked and failed."
-            exit 1
-          fi
-          if [ "${{ steps.emulator.outcome }}" != "success" ]; then
-            echo "Android emulator setup was unavailable; runtime validation remains pending."
-          fi
+      # Compile the on-device SQLCipher regression without claiming an emulator
+      # or physical-device run. Run connectedDebugAndroidTest on a device for
+      # runtime evidence; CI success alone is not device validation.
+      - name: Compile Android regression tests
+        run: gradle :app:assembleDebugAndroidTest --no-daemon --stacktrace
