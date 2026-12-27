@@ -71,48 +71,28 @@ jobs:
 
       # Run the regression on a real Android runtime as well as on the JVM.
       # This is an emulator result, not a substitute for Redmi/HyperOS testing.
-      - name: Install Android emulator
+      - name: Enable KVM for Android emulator
         run: |
-          sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
-          echo "no" | avdmanager create avd \
-            --name bt-bios-open-test \
-            --package "system-images;android-34;google_apis;x86_64" \
-            --device pixel_6 \
-            --force
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
 
-      - name: Start Android emulator
-        run: |
-          nohup emulator -avd bt-bios-open-test \
-            -no-window -no-audio -no-boot-anim -accel kvm \
-            -gpu swiftshader_indirect -no-snapshot -memory 2048 \
-            > /tmp/bt-bios-emulator.log 2>&1 &
-          emulator_pid=$!
-          for attempt in $(seq 1 90); do
-            if ! kill -0 "$emulator_pid" 2>/dev/null; then
-              cat /tmp/bt-bios-emulator.log
-              exit 1
-            fi
-            boot="$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-            if [ "$boot" = "1" ]; then
-              exit 0
-            fi
-            sleep 2
-          done
-          cat /tmp/bt-bios-emulator.log
-          adb logcat -d || true
-          exit 1
-
-      - name: Run SQLCipher database regression tests on Android
-        run: |
-          adb shell input keyevent 82 || true
-          gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
-            -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest
-
-      - name: Capture Android test evidence
-        if: always()
-        run: |
-          mkdir -p app/build/test-evidence
-          adb logcat -d > app/build/test-evidence/logcat.txt || true
+      - name: Run SQLCipher database regression tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 300
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            mkdir -p app/build/test-evidence
+            trap 'adb logcat -d > app/build/test-evidence/logcat.txt || true' EXIT
+            gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
+              -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest
 
       - name: Upload Android test evidence
         if: always()
