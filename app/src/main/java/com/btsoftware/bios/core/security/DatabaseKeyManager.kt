@@ -27,7 +27,11 @@ class DatabaseKeyManager(
         val pass = ByteArray(32).also { random.nextBytes(it) }
         try {
             val blob = keystore.encrypt(pass)
-            prefs.edit().putString(KEY_BLOB, blob).apply()
+            // This runs on the container's I/O dispatcher. A key that is not
+            // durable must never be used to create a database that later cannot
+            // be reopened after a process restart.
+            val saved = prefs.edit().putString(KEY_BLOB, blob).commit()
+            if (!saved) throw IllegalStateException("Could not persist the database key")
             return pass
         } catch (error: Throwable) {
             Arrays.fill(pass, 0.toByte())

@@ -57,6 +57,17 @@ android {
         buildConfig = true
     }
 
+    splits {
+        abi {
+            isEnable = true
+            // Keep the universal artifact for simple side-loading, but also
+            // produce per-ABI APKs so a phone does not install unused native
+            // libraries for other processor architectures.
+            isUniversalApk = true
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        }
+    }
+
     packaging {
         resources {
             excludes += setOf(
