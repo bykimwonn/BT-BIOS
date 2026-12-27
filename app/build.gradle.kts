@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.btsoftware.bios"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.btsoftware.bios"
