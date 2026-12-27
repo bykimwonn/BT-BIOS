@@ -45,52 +45,6 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk dist/BT-BIOS-debug.apk
           sha256sum dist/BT-BIOS-debug.apk
 
-      - name: Export APK through GitHub API
-        id: apk_export
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import base64
-          import json
-          import os
-          import subprocess
-          from pathlib import Path
-
-          apk = Path("dist/BT-BIOS-debug.apk")
-          chunk_size = 8 * 1024 * 1024
-          shas = []
-          with apk.open("rb") as source:
-              while True:
-                  chunk = source.read(chunk_size)
-                  if not chunk:
-                      break
-                  request = Path("/tmp/bt-bios-apk-chunk.json")
-                  request.write_text(json.dumps({
-                      "content": base64.b64encode(chunk).decode("ascii"),
-                      "encoding": "base64",
-                  }))
-                  result = subprocess.run(
-                      [
-                          "gh", "api",
-                          f"repos/{os.environ['GITHUB_REPOSITORY']}/git/blobs",
-                          "--method", "POST",
-                          "--input", str(request),
-                          "--jq", ".sha",
-                      ],
-                      check=True,
-                      capture_output=True,
-                      text=True,
-                  )
-                  shas.append(result.stdout.strip())
-          manifest = "\n".join(shas)
-          print("APK_API_BLOB_SHAS_BEGIN")
-          print(manifest)
-          print("APK_API_BLOB_SHAS_END")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("shas<<APK_SHAS\n" + manifest + "\nAPK_SHAS\n")
-          PY
-
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -104,10 +58,6 @@ jobs:
           tag_name: debug-apk-${{ github.sha }}
           target_commitish: ${{ github.sha }}
           name: BT BIOS debug APK (${{ github.sha }})
-          body: |
-            Debug build for ${{ github.sha }}.
-            APK API blob chunks (in order):
-            ${{ steps.apk_export.outputs.shas }}
           prerelease: true
           files: dist/BT-BIOS-debug.apk
           fail_on_unmatched_files: true
