@@ -88,9 +88,30 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             mkdir -p app/build/test-evidence
-            trap 'timeout 10 adb logcat -d > app/build/test-evidence/logcat.txt || true' EXIT
+            set -o pipefail
+            trap 'status=$?; timeout 10 adb logcat -d > app/build/test-evidence/logcat.txt || true; exit $status' EXIT
             gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest
+              -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest \
+              2>&1 | tee app/build/test-evidence/gradle-test.log
+
+      - name: Summarize Android regression result
+        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
+        run: |
+          mkdir -p app/build/test-evidence
+          {
+            echo "APK build and JVM unit tests passed."
+            echo "Android regression-test compilation: ${{ steps.android-test-compile.outcome }}"
+            echo "Android emulator SQLCipher regression: ${{ steps.emulator.outcome }}"
+            echo "Emulator results do not replace Redmi/HyperOS device validation."
+            if [ -s app/build/test-evidence/gradle-test.log ]; then
+              echo
+              echo "Last Gradle output lines:"
+              tail -30 app/build/test-evidence/gradle-test.log
+            else
+              echo
+              echo "No Gradle test log was produced; emulator setup may have failed."
+            fi
+          } > app/build/test-evidence/summary.txt
 
       - name: Upload Android test evidence
         if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
@@ -104,6 +125,7 @@ jobs:
 
       # Publish after testing so an emulator failure cannot suppress the APK.
       - name: Publish APK as a prerelease asset
+        id: publish
         if: always() && steps.apk.outcome == 'success'
         uses: softprops/action-gh-release@v3
         with:
@@ -119,3 +141,12 @@ jobs:
           files: dist/*.apk
           fail_on_unmatched_files: true
           overwrite_files: true
+
+      - name: Record Android regression summary
+        if: always() && steps.apk.outcome == 'success' && steps.publish.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f app/build/test-evidence/summary.txt ]; then
+            gh release edit "debug-apk-${{ github.sha }}" --notes-file app/build/test-evidence/summary.txt
+          fi
