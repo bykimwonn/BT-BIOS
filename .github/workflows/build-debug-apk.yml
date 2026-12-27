@@ -40,6 +40,7 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build debug APK
+        id: apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Stage APKs
@@ -58,20 +59,10 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
-      - name: Publish APK as a prerelease asset
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: debug-apk-${{ github.sha }}
-          target_commitish: ${{ github.sha }}
-          name: BT BIOS debug APK (${{ github.sha }})
-          prerelease: true
-          files: dist/*.apk
-          fail_on_unmatched_files: true
-          overwrite_files: true
-
       # Run the regression on a real Android runtime as well as on the JVM.
       # This is an emulator result, not a substitute for Redmi/HyperOS testing.
       - name: Enable KVM for Android emulator
+        if: always() && steps.apk.outcome == 'success'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -79,6 +70,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run SQLCipher database regression tests on Android emulator
+        if: always() && steps.apk.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -90,12 +82,12 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             mkdir -p app/build/test-evidence
-            trap 'adb logcat -d > app/build/test-evidence/logcat.txt || true' EXIT
+            trap 'timeout 10 adb logcat -d > app/build/test-evidence/logcat.txt || true' EXIT
             gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
               -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest
 
       - name: Upload Android test evidence
-        if: always()
+        if: always() && steps.apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: bt-bios-android-database-test
@@ -103,3 +95,16 @@ jobs:
             app/build/test-evidence/
             app/build/outputs/androidTest-results/
           if-no-files-found: warn
+
+      # Publish after testing so an emulator failure cannot suppress the APK.
+      - name: Publish APK as a prerelease asset
+        if: always() && steps.apk.outcome == 'success'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: debug-apk-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: BT BIOS debug APK (${{ github.sha }})
+          prerelease: true
+          files: dist/*.apk
+          fail_on_unmatched_files: true
+          overwrite_files: true
