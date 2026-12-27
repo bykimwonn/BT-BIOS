@@ -57,13 +57,22 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val NAME = "btbios.db"
 
-        fun build(context: Context, keyManager: DatabaseKeyManager): AppDatabase {
+        fun build(
+            context: Context,
+            keyManager: DatabaseKeyManager,
+            databaseName: String = NAME,
+        ): AppDatabase {
             // sqlcipher-android 4.x requires the bundled native core to be loaded
             // explicitly before SupportOpenHelperFactory is used.
             System.loadLibrary("sqlcipher")
             var openedDatabase: AppDatabase? = null
             try {
-                val created = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+                require(databaseName.isNotBlank()) { "Database name cannot be blank" }
+                val created = Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    databaseName,
+                )
                     .openHelperFactory(KeystoreOpenHelperFactory(keyManager))
                     .addCallback(PartialIndexCallback())
                     .build()

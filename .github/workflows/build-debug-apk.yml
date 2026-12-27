@@ -68,3 +68,53 @@ jobs:
           files: dist/*.apk
           fail_on_unmatched_files: true
           overwrite_files: true
+
+      # Run the regression on a real Android runtime as well as on the JVM.
+      # This is an emulator result, not a substitute for Redmi/HyperOS testing.
+      - name: Install Android emulator
+        run: |
+          sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
+          echo "no" | avdmanager create avd \
+            --name bt-bios-open-test \
+            --package "system-images;android-34;google_apis;x86_64" \
+            --device pixel_6 \
+            --force
+
+      - name: Start Android emulator
+        run: |
+          emulator -avd bt-bios-open-test \
+            -no-window -no-audio -no-boot-anim -accel kvm \
+            -gpu swiftshader_indirect -no-snapshot -memory 2048 \
+            > /tmp/bt-bios-emulator.log 2>&1 &
+          adb wait-for-device
+          for attempt in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/bt-bios-emulator.log
+          adb logcat -d || true
+          exit 1
+
+      - name: Run SQLCipher database regression tests on Android
+        run: |
+          adb shell input keyevent 82 || true
+          gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest
+
+      - name: Capture Android test evidence
+        if: always()
+        run: |
+          mkdir -p app/build/test-evidence
+          adb logcat -d > app/build/test-evidence/logcat.txt || true
+
+      - name: Upload Android test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bt-bios-android-database-test
+          path: |
+            app/build/test-evidence/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: warn

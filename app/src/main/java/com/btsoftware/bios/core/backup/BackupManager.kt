@@ -85,19 +85,57 @@ class BackupManager(
         val tables = root.getJSONObject("tables")
         val sqlite = db.openHelper.writableDatabase
         validateBackupTables(sqlite, tables)
-        sqlite.beginTransaction()
+        require(!sqlite.inTransaction()) { "Restore cannot run inside another transaction" }
+        val foreignKeysEnabled = sqlite.query("PRAGMA foreign_keys").use { cursor ->
+            require(cursor.moveToFirst()) { "Could not read foreign-key setting" }
+            cursor.getInt(0) != 0
+        }
+        var transactionStarted = false
+        var failure: Throwable? = null
         try {
-            sqlite.executeStatement("PRAGMA foreign_keys=OFF")
+            // SQLite ignores foreign-key PRAGMAs while a transaction is active.
+            if (foreignKeysEnabled) sqlite.executeStatement("PRAGMA foreign_keys=OFF")
+            sqlite.beginTransaction()
+            transactionStarted = true
             val names = tables.keys().asSequence().toList()
             names.forEach { table -> sqlite.execSQL("DELETE FROM ${quote(table)}") }
             names.forEach { table ->
                 val rows = tables.getJSONArray(table)
                 for (index in 0 until rows.length()) insertRow(sqlite, table, rows.getJSONObject(index))
             }
+            sqlite.query("PRAGMA foreign_key_check").use { cursor ->
+                require(!cursor.moveToFirst()) { "Backup contains foreign-key violations" }
+            }
             sqlite.setTransactionSuccessful()
+        } catch (error: Throwable) {
+            failure = error
+            throw error
         } finally {
-            sqlite.endTransaction()
-            sqlite.executeStatement("PRAGMA foreign_keys=ON")
+            val cleanupErrors = mutableListOf<Throwable>()
+            if (transactionStarted) {
+                try {
+                    sqlite.endTransaction()
+                } catch (error: Throwable) {
+                    cleanupErrors.add(error)
+                }
+            }
+            if (foreignKeysEnabled) {
+                try {
+                    sqlite.executeStatement("PRAGMA foreign_keys=ON")
+                } catch (error: Throwable) {
+                    cleanupErrors.add(error)
+                }
+            }
+            if (cleanupErrors.isNotEmpty()) {
+                val original = failure
+                if (original != null) {
+                    cleanupErrors.forEach(original::addSuppressed)
+                } else {
+                    val first = cleanupErrors.first()
+                    cleanupErrors.drop(1).forEach(first::addSuppressed)
+                    throw first
+                }
+            }
         }
     }
 
