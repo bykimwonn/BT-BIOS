@@ -1,0 +1,43 @@
+{
+  "rule_id": "fin_ecocash_credit_messages",
+  "schema_version": 1,
+  "ruleset": "default",
+  "priority": 100,
+  "enabled": true,
+  "source_refs": [
+    "@google_messages"
+  ],
+  "sender_match": {
+    "kind": "regex",
+    "value": "ecocash",
+    "case_sensitive": false
+  },
+  "body_match": {
+    "kind": "regex",
+    "value": "(received|sent|credited|paid\\s+you)\\s+(USD|US\\$|ZWL|ZiG|ZWG)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)",
+    "case_sensitive": false
+  },
+  "match_logic": "all",
+  "direction": "credit",
+  "currency_hints": [
+    "USD",
+    "ZWL",
+    "ZWG"
+  ],
+  "actions": [
+    {
+      "type": "ledger_entry",
+      "provider": "ecocash",
+      "direction": "credit",
+      "amount_group": 3,
+      "currency_group": 2,
+      "reference_group": null,
+      "status": "PENDING",
+      "requires_confirmation": true
+    }
+  ],
+  "stop_on_match": true,
+  "requires_confirmation": true,
+  "version": 1,
+  "description": "EcoCash credit reported through Google Messages. Requires a verified source and explicit currency. Creates a review item; never a confirmed balance."
+}
