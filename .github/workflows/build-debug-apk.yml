@@ -59,10 +59,15 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+      - name: Compile Android regression tests
+        id: android-test-compile
+        if: always() && steps.apk.outcome == 'success'
+        run: gradle :app:assembleDebugAndroidTest --no-daemon --stacktrace
+
       # Run the regression on a real Android runtime as well as on the JVM.
       # This is an emulator result, not a substitute for Redmi/HyperOS testing.
       - name: Enable KVM for Android emulator
-        if: always() && steps.apk.outcome == 'success'
+        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -70,7 +75,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run SQLCipher database regression tests on Android emulator
-        if: always() && steps.apk.outcome == 'success'
+        id: emulator
+        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -87,7 +93,7 @@ jobs:
               -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest
 
       - name: Upload Android test evidence
-        if: always() && steps.apk.outcome == 'success'
+        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: bt-bios-android-database-test
@@ -104,6 +110,11 @@ jobs:
           tag_name: debug-apk-${{ github.sha }}
           target_commitish: ${{ github.sha }}
           name: BT BIOS debug APK (${{ github.sha }})
+          body: |
+            APK build and JVM unit tests passed.
+            Android regression-test compilation: ${{ steps.android-test-compile.outcome }}
+            Android emulator SQLCipher regression: ${{ steps.emulator.outcome }}
+            Emulator results do not replace Redmi/HyperOS device validation.
           prerelease: true
           files: dist/*.apk
           fail_on_unmatched_files: true
