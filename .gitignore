@@ -1,4 +1,7 @@
 # Android / Gradle
+*.apk
+*.aab
+/dist/
 *.iml
 .gradle/
 /local.properties

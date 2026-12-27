@@ -89,8 +89,21 @@ A `NOT_GUARANTEED` item is never a TODO. It is a constraint that shapes the desi
 
 ## Current status
 
-This repository contains the **v3.0 specification and supporting contracts**. No Android implementation code is
-present yet. The specification is the implementation contract: the build must reproduce it, and every
-divergence must be recorded in `RISKS_AND_OPEN_QUESTIONS.md`.
+The Android implementation is under `app/`; the documents remain the design and verification contract. The
+`Build debug APK` workflow runs unit tests and publishes a universal APK plus per-ABI debug APKs. CI success
+is not device validation: Redmi/HyperOS launch, permission, and background behavior still require on-device
+evidence.
 
-See [`docs/v3.0/IMPLEMENTATION_PLAN.md`](docs/v3.0/IMPLEMENTATION_PLAN.md) for the delivery sequence.
+### Install and validate a debug build
+
+1. Record the phone ABI with `adb shell getprop ro.product.cpu.abi` and choose the matching APK (for example,
+   `arm64-v8a`). The universal APK is available when a split is not suitable.
+2. Install with `adb install -r <selected-apk>` and open the app. The first-open setup screen explains storage,
+   notification permission, notification access, and battery settings.
+3. If Android closes the app, capture the actual failure rather than guessing:
+   `adb logcat -c && adb logcat -v threadtime | grep -E 'BtBios|AndroidRuntime|FATAL|SQLCipher'`.
+4. Test cold launch, force-stop/relaunch, reboot, permission denial, and notification-listener recovery. Do not
+   mark background or cross-app features verified from a successful build alone.
+
+See [`docs/v3.0/IMPLEMENTATION_PLAN.md`](docs/v3.0/IMPLEMENTATION_PLAN.md) for the delivery sequence and
+`docs/v3.0/RISKS_AND_OPEN_QUESTIONS.md` for unresolved platform gates.
