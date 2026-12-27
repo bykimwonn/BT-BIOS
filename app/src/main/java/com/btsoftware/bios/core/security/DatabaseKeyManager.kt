@@ -3,6 +3,7 @@ package com.btsoftware.bios.core.security
 import android.content.Context
 import android.content.SharedPreferences
 import java.security.SecureRandom
+import java.util.Arrays
 
 /**
  * Owns the SQLCipher database passphrase. The passphrase is random 32 bytes;
@@ -24,9 +25,14 @@ class DatabaseKeyManager(
             return keystore.decrypt(stored)
         }
         val pass = ByteArray(32).also { random.nextBytes(it) }
-        val blob = keystore.encrypt(pass)
-        prefs.edit().putString(KEY_BLOB, blob).apply()
-        return pass
+        try {
+            val blob = keystore.encrypt(pass)
+            prefs.edit().putString(KEY_BLOB, blob).apply()
+            return pass
+        } catch (error: Throwable) {
+            Arrays.fill(pass, 0.toByte())
+            throw error
+        }
     }
 
     fun hasStoredPassphrase(): Boolean = prefs.getString(KEY_BLOB, null) != null

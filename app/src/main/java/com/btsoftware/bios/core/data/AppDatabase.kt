@@ -5,11 +5,12 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.btsoftware.bios.core.security.DatabaseKeyManager
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.util.Arrays
 
-/** Room + SQLCipher database. The passphrase exists only in memory until open. */
+/** Room + SQLCipher database. The passphrase exists only in memory until close. */
 @Database(
     entities = [
         EventEntity::class,
@@ -60,20 +61,22 @@ abstract class AppDatabase : RoomDatabase() {
             // sqlcipher-android 4.x requires the bundled native core to be loaded
             // explicitly before SupportOpenHelperFactory is used.
             System.loadLibrary("sqlcipher")
-            val passphrase = keyManager.passphrase()
+            var openedDatabase: AppDatabase? = null
             try {
-                val factory = SupportOpenHelperFactory(passphrase)
-                val database = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
-                    .openHelperFactory(factory)
+                val created = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+                    .openHelperFactory(KeystoreOpenHelperFactory(keyManager))
                     .addCallback(PartialIndexCallback())
                     .build()
-                // Force the factory to consume the passphrase before clearing it.
+                openedDatabase = created
+                // Force the factory to consume the passphrase before returning.
                 // Opening is intentionally performed by the container on Dispatchers.IO.
-                database.openHelper.writableDatabase
-                return database
-            } finally {
-                // Do not leave a plaintext key in memory when opening fails too.
-                Arrays.fill(passphrase, 0.toByte())
+                created.openHelper.writableDatabase
+                return created
+            } catch (error: Throwable) {
+                // Close also wipes the helper's passphrase. Do not hide the original
+                // initialization error if cleanup itself fails.
+                runCatching { openedDatabase?.close() }
+                throw error
             }
         }
 
@@ -93,6 +96,48 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("PRAGMA foreign_keys=ON")
                 db.execSQL("PRAGMA secure_delete=ON")
             }
+        }
+    }
+}
+
+/**
+ * Creates a fresh SQLCipher helper for each Room open. The helper retains the
+ * key only for its lifetime; close() wipes it so a later open can decrypt a
+ * fresh copy from Android Keystore instead of reusing cleared bytes.
+ */
+private class KeystoreOpenHelperFactory(
+    private val keyManager: DatabaseKeyManager,
+) : SupportSQLiteOpenHelper.Factory {
+    override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper {
+        val passphrase = keyManager.passphrase()
+        return try {
+            val delegate = SupportOpenHelperFactory(passphrase).create(configuration)
+            PassphraseClearingOpenHelper(delegate, passphrase)
+        } catch (error: Throwable) {
+            Arrays.fill(passphrase, 0.toByte())
+            throw error
+        }
+    }
+}
+
+private class PassphraseClearingOpenHelper(
+    private val delegate: SupportSQLiteOpenHelper,
+    private val passphrase: ByteArray,
+) : SupportSQLiteOpenHelper by delegate {
+    private var cleared = false
+
+    override fun close() {
+        try {
+            delegate.close()
+        } finally {
+            clearPassphrase()
+        }
+    }
+
+    private fun clearPassphrase() {
+        if (!cleared) {
+            Arrays.fill(passphrase, 0.toByte())
+            cleared = true
         }
     }
 }
