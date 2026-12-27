@@ -2,7 +2,7 @@ package com.btsoftware.bios.core.rules
 
 import android.content.Context
 import com.btsoftware.bios.core.data.RuleOverrideEntity
-import kotlinx.serialization.ListSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 

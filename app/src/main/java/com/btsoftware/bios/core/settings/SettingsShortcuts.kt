@@ -17,16 +17,24 @@ class SettingsShortcuts(private val context: Context) {
     fun wifi(): LaunchResult = launch("Wi-Fi settings", Settings.ACTION_WIFI_SETTINGS)
     fun usageAccess(): LaunchResult = launch("Usage access", Settings.ACTION_USAGE_ACCESS_SETTINGS)
     fun battery(): LaunchResult = launch("Battery settings", Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    fun exactAlarms(): LaunchResult = launch("Exact alarms", Settings.ACTION_SCHEDULE_EXACT_ALARM_SETTINGS)
+    fun exactAlarms(): LaunchResult = launchIntent(
+        "Exact alarms",
+        Intent(
+            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            Uri.fromParts("package", context.packageName, null),
+        ),
+    )
     fun appNotifications(): LaunchResult = launch(
         "App notifications",
         Settings.ACTION_APP_NOTIFICATION_SETTINGS,
-        Intent.EXTRA_APP_PACKAGE to context.packageName,
+        Settings.EXTRA_APP_PACKAGE to context.packageName,
     )
-    fun appDetails(): LaunchResult = launch(
+    fun appDetails(): LaunchResult = launchIntent(
         "BT BIOS app details",
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Intent.ACTION_APPLICATION_DETAILS_SETTINGS to Uri.fromParts("package", context.packageName, null),
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        ),
     )
 
     /** Xiaomi/HyperOS names vary; probe each candidate and fall back safely. */

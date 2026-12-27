@@ -24,7 +24,10 @@ object SensorEventFactory {
         val notification = sbn.notification ?: return null
         val extras = notification.extras ?: return null
         val values = allowedExtras.mapNotNull { key ->
-            val value = extras.get(key)?.toString() ?: return@mapNotNull null
+            val value = when (key) {
+                Notification.EXTRA_PEOPLE -> extras.getStringArray(key)?.firstOrNull()
+                else -> extras.get(key)?.toString()
+            } ?: return@mapNotNull null
             key to value.take(2_048)
         }.toMap()
         val title = (values[Notification.EXTRA_TITLE] ?: values[Notification.EXTRA_TITLE_BIG])?.take(500)
