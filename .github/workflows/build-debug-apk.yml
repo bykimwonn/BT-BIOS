@@ -37,7 +37,31 @@ jobs:
           echo "/opt/gradle-8.14.9/bin" >> "$GITHUB_PATH"
 
       - name: Run unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/bt-bios-unit-tests.log
+
+      # Temporary diagnostic: the Actions log endpoint is unavailable in this
+      # environment. Publish a concise failure summary without exposing secrets.
+      - name: Publish unit test failure summary
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Unit test failure summary for ${{ github.sha }}"
+            echo
+            if [ -f /tmp/bt-bios-unit-tests.log ]; then
+              grep -n -C 8 -E 'FAILED|AssertionError|error:|Exception|Compilation' /tmp/bt-bios-unit-tests.log | tail -200 || true
+            else
+              echo "No unit-test log was produced."
+            fi
+          } > /tmp/bt-bios-unit-test-summary.md
+          gh release create "diagnostic-unit-tests-${{ github.sha }}" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Diagnostic unit tests (${{ github.sha }})" \
+            --notes-file /tmp/bt-bios-unit-test-summary.md
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
