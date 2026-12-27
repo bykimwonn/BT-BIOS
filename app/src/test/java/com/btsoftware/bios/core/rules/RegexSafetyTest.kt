@@ -4,8 +4,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RegexSafetyTest {
-    private const val ECO_CASH_PATTERN =
-        "(received|sent|credited|paid\\s+you)\\s+(USD|US\\$|ZWL|ZiG|ZWG)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+    companion object {
+        private const val ECO_CASH_PATTERN =
+            "(received|sent|credited|paid\\s+you)\\s+(USD|US\\$|ZWL|ZiG|ZWG)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+    }
 
     @Test
     fun rejectsLookaroundBackreferencesAndNestedRepetition() {
