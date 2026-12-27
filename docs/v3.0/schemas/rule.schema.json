@@ -1,0 +1,318 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "btbios.rule.v1",
+  "title": "BT BIOS rule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rule_id",
+    "schema_version",
+    "ruleset",
+    "priority",
+    "enabled",
+    "match_logic",
+    "actions",
+    "stop_on_match",
+    "requires_confirmation",
+    "version",
+    "description"
+  ],
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ruleset": {
+      "type": "string",
+      "anyOf": [
+        {
+          "enum": [
+            "default",
+            "user",
+            "experimental"
+          ]
+        },
+        {
+          "pattern": "^bt:[a-z0-9_]+$"
+        }
+      ]
+    },
+    "priority": {
+      "type": "integer"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^@[a-z0-9_]+$"
+      },
+      "uniqueItems": true
+    },
+    "source_packages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 3
+      },
+      "uniqueItems": true
+    },
+    "sender_match": {
+      "$ref": "#/definitions/matcher"
+    },
+    "title_match": {
+      "$ref": "#/definitions/matcher"
+    },
+    "body_match": {
+      "$ref": "#/definitions/matcher"
+    },
+    "match_logic": {
+      "type": "string",
+      "enum": [
+        "all",
+        "any"
+      ]
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "credit",
+        "debit",
+        "any"
+      ]
+    },
+    "currency_hints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+      },
+      "uniqueItems": true
+    },
+    "amount_class": {
+      "type": "string",
+      "enum": [
+        "any",
+        "exact",
+        "range"
+      ]
+    },
+    "amount_value": {
+      "type": "integer"
+    },
+    "amount_min": {
+      "type": "integer"
+    },
+    "amount_max": {
+      "type": "integer"
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/action"
+      }
+    },
+    "stop_on_match": {
+      "type": "boolean"
+    },
+    "requires_confirmation": {
+      "type": "boolean"
+    },
+    "min_android_api": {
+      "type": "integer",
+      "minimum": 21
+    },
+    "required_permission": {
+      "type": "string"
+    },
+    "defer_to_ai": {
+      "type": "boolean"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "event_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "NOTIFICATION",
+          "CALL",
+          "USAGE",
+          "API",
+          "BT_BROADCAST",
+          "MANUAL",
+          "SYSTEM"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "definitions": {
+    "matcher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "regex",
+            "exact",
+            "prefix",
+            "suffix",
+            "contains"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "ledger_entry",
+            "commitment_create",
+            "habit_signal",
+            "notification_hud",
+            "noop_learn"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "credit",
+            "debit"
+          ]
+        },
+        "amount_group": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "currency_group": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reference_group": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "COMPLETED",
+            "FAILED",
+            "REVERSED",
+            "CANCELLED"
+          ]
+        },
+        "who_group": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "what_group": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "due_group": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "source": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "target_app": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "template_id": {
+          "type": "string"
+        },
+        "args": {
+          "type": "object"
+        },
+        "requires_confirmation": {
+          "type": "boolean"
+        },
+        "auto_confirm": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
