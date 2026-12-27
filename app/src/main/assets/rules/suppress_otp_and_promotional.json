@@ -1,0 +1,23 @@
+{
+  "rule_id": "suppress_otp_and_promotional",
+  "schema_version": 1,
+  "ruleset": "default",
+  "priority": 1,
+  "enabled": true,
+  "body_match": {
+    "kind": "regex",
+    "value": "(\\b\\d{4,8}\\b\\s*(is\\s+your|otp|code|pin)|verify\\s+code|one\\s*time\\s*password)",
+    "case_sensitive": false
+  },
+  "match_logic": "all",
+  "actions": [
+    {
+      "type": "noop_learn",
+      "category": "otp_or_promo"
+    }
+  ],
+  "stop_on_match": true,
+  "requires_confirmation": false,
+  "version": 1,
+  "description": "OTP and promotional patterns are not transactions."
+}

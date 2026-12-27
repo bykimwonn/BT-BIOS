@@ -1,0 +1,22 @@
+{
+  "rule_id": "call_state_signal",
+  "schema_version": 1,
+  "ruleset": "default",
+  "priority": 310,
+  "enabled": true,
+  "required_permission": "android.permission.READ_PHONE_STATE",
+  "match_logic": "all",
+  "actions": [
+    {
+      "type": "noop_learn",
+      "category": "call_state"
+    }
+  ],
+  "stop_on_match": true,
+  "requires_confirmation": false,
+  "version": 1,
+  "description": "Call state feeds learning only. Never financial.",
+  "event_types": [
+    "CALL"
+  ]
+}

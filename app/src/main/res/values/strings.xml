@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BT BIOS</string>
+    <string name="service_notification_monitor">BT BIOS notification intelligence</string>
+    <string name="service_foreground">BT BIOS intelligence service</string>
+    <string name="bt_link_permission_label">BT ecosystem link</string>
+    <string name="bt_link_permission_description">Allows same-signature BT applications to exchange structured events with BT BIOS.</string>
+    <string name="notification_channel_status">Status</string>
+    <string name="notification_channel_hud">Commitment nudges</string>
+    <string name="notification_channel_reminders">Reminders</string>
+</resources>

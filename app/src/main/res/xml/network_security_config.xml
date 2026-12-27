@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- No cleartext anywhere. The app makes no external connections;
+         INTERNET exists only for loopback sockets. -->
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
