@@ -17,7 +17,7 @@ The app's **On-device AI → Guided CPU candidate** uses the LiteRT Community Mo
 - Intended use described by the publisher: mobile actions and function calling
 - Licence metadata: Gemma. Review the actual terms at https://ai.google.dev/gemma/terms before use.
 
-The hash above is publisher metadata, not a substitute for checking the downloaded bytes. The app requires HTTPS, an allowlisted Hugging Face host, and an exact SHA-256 match before it makes the model loadable. A failed or partial download is not installed.
+The hash above is publisher metadata, not a substitute for checking the downloaded bytes. The app requires HTTPS on port 443, an exact allowlisted Hugging Face host on every redirect, and an exact SHA-256 match before it makes the model loadable. A failed or partial download is not installed. The allowlist covers Hugging Face's documented Hub, regional LFS CDN, and Xet endpoints; it does not accept arbitrary subdomains. If a future endpoint is rejected, the error includes the hostname so it can be reviewed against the current Hugging Face proxy/firewall documentation before adding an exact entry.
 
 ## Guided steps in the app
 

@@ -3,7 +3,6 @@ package com.btsoftware.bios.core.ai
 import android.content.Context
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -13,7 +12,7 @@ class ModelDownloader(private val context: Context) {
     data class Request(val url: String, val expectedSha256: String, val modelId: String)
 
     fun download(request: Request, onProgress: (Long, Long?) -> Unit = { _, _ -> }): Result<File> = runCatching {
-        val initialUri = validateUrl(request.url, requireResolvePath = true)
+        val initialUri = ModelDownloadUrlPolicy.validate(request.url, requireResolvePath = true)
         require(request.expectedSha256.matches(Regex("^[0-9a-fA-F]{64}$"))) {
             "A 64-character SHA-256 from the model repository is required"
         }
@@ -43,7 +42,10 @@ class ModelDownloader(private val context: Context) {
                 val code = connection.responseCode
                 if (code in REDIRECTS) {
                     val location = connection.getHeaderField("Location") ?: error("Redirect without Location")
-                    current = validateUrl(current.resolve(location).toString(), requireResolvePath = false)
+                    current = ModelDownloadUrlPolicy.validate(
+                        current.resolve(location).toString(),
+                        requireResolvePath = false,
+                    )
                     connection.disconnect()
                     response = null
                     continue
@@ -153,26 +155,9 @@ class ModelDownloader(private val context: Context) {
             if (model.isFile && validSidecar) model else null
         }?.sortedBy { it.parentFile.name } ?: emptyList()
 
-    private fun validateUrl(value: String, requireResolvePath: Boolean): URI {
-        val uri = URI(value)
-        require(uri.scheme.equals("https", true)) { "Model download must use HTTPS" }
-        require(uri.userInfo == null) { "Model URLs must not contain credentials" }
-        val host = uri.host?.lowercase()
-        require(host != null && host in ALLOWED_HOSTS) { "Model host is not allowlisted" }
-        if (requireResolvePath) require(uri.path?.contains("/resolve/") == true) {
-            "Use a Hugging Face /resolve/ model URL"
-        }
-        return uri
-    }
-
     companion object {
         const val MAX_MODEL_BYTES = 1_000_000_000L
         private const val MAX_REDIRECTS = 5
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
-        private val ALLOWED_HOSTS = setOf(
-            "huggingface.co",
-            "cdn-lfs.huggingface.co",
-            "cas-bridge.xethub.hf.co",
-        )
     }
 }
