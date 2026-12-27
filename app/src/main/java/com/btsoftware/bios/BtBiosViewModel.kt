@@ -203,7 +203,7 @@ class BtBiosViewModel(application: Application) : AndroidViewModel(application) 
             .onFailure { message.value = "Network read failed: ${it.message}" }
     }
 
-    fun refreshModels() {
+    fun refreshModels() = viewModelScope.launch(Dispatchers.IO) {
         modelFiles.value = container.modelDownloader.installedModels()
     }
 

@@ -24,7 +24,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             id,
                             System.currentTimeMillis() + 30 * 60_000L,
                         )
-                        else -> return@withExecution false
+                        else -> false
                     }
                 }
                 if (changed) app.container.notifications.cancelReminder(id)

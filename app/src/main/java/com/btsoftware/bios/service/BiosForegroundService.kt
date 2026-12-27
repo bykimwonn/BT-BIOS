@@ -27,7 +27,7 @@ class BiosForegroundService : Service() {
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
             .build()
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceCompat.startForeground(
                     this,
                     NotificationHelper.STATUS_ID,
@@ -35,6 +35,7 @@ class BiosForegroundService : Service() {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
             } else {
+                // The specialUse type did not exist before Android 14.
                 startForeground(NotificationHelper.STATUS_ID, notification)
             }
         } catch (error: Throwable) {
