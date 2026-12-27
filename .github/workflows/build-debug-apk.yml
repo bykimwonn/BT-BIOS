@@ -64,6 +64,10 @@ jobs:
         if: always() && steps.apk.outcome == 'success'
         run: gradle :app:assembleDebugAndroidTest --no-daemon --stacktrace
 
+      - name: Prepare Android test evidence
+        if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
+        run: rm -rf app/build/test-evidence && mkdir -p app/build/test-evidence
+
       # Run the regression on a real Android runtime as well as on the JVM.
       # This is an emulator result, not a substitute for Redmi/HyperOS testing.
       - name: Enable KVM for Android emulator
@@ -91,7 +95,6 @@ jobs:
             mkdir -p app/build/test-evidence
             set -o pipefail
             trap 'status=$?; timeout 10 adb logcat -d > app/build/test-evidence/logcat.txt || true; exit $status' EXIT
-            touch app/build/test-evidence/gradle-invoked
             gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace \
               -Pandroid.testInstrumentationRunnerArguments.class=com.btsoftware.bios.core.data.AppDatabaseOpenTest \
               2>&1 | tee app/build/test-evidence/gradle-test.log
@@ -156,7 +159,7 @@ jobs:
       - name: Verify invoked Android regression result
         if: always() && steps.apk.outcome == 'success' && steps.android-test-compile.outcome == 'success'
         run: |
-          if [ "${{ steps.emulator.outcome }}" != "success" ] && [ -f app/build/test-evidence/gradle-invoked ]; then
+          if [ "${{ steps.emulator.outcome }}" != "success" ] && [ -s app/build/test-evidence/gradle-test.log ]; then
             echo "The Android instrumentation test was invoked and failed."
             exit 1
           fi
