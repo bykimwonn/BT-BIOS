@@ -53,6 +53,7 @@ conflict with a principle, the principle wins and the section must be corrected.
 | [`docs/v3.0/RULES_AND_AI.md`](docs/v3.0/RULES_AND_AI.md) | Rule contract, default rules, financial classification, AI validation pipeline, fixtures. |
 | [`docs/v3.0/IMPLEMENTATION_PLAN.md`](docs/v3.0/IMPLEMENTATION_PLAN.md) | Module layout, build configuration, phased delivery, tasks. |
 | [`docs/v3.0/VERIFICATION_MATRIX.md`](docs/v3.0/VERIFICATION_MATRIX.md) | Android-version / permission / hardware dependency matrix and validation protocol. |
+| [`docs/v3.0/LOCAL_AI_SETUP.md`](docs/v3.0/LOCAL_AI_SETUP.md) | Optional guided local-AI candidate, licence/checksum review, and device gate. |
 | [`docs/v3.0/MIGRATION_v2_TO_V3.md`](docs/v3.0/MIGRATION_v2_TO_V3.md) | What changed from v2.1 and how to migrate safely. |
 | [`docs/v3.0/RISKS_AND_OPEN_QUESTIONS.md`](docs/v3.0/RISKS_AND_OPEN_QUESTIONS.md) | Risk register and every claim that remains unverified. |
 | [`docs/v3.0/config/notification_sources.json`](docs/v3.0/config/notification_sources.json) | Validated, editable notification-source configuration template. |

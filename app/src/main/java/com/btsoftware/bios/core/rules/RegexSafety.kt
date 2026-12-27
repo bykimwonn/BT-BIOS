@@ -56,12 +56,23 @@ object RegexSafety {
                 '(' -> groups += Group()
                 ')' -> {
                     val group = groups.removeLastOrNull() ?: return false
-                    val outerQuantifier = when (pattern.getOrNull(index + 1)) {
-                        '+', '*', '?' -> true
-                        '{' -> isQuantifier(pattern, index + 1)
-                        else -> false
+                    val next = pattern.getOrNull(index + 1)
+                    val outerQuantifier = when (next) {
+                        '+', '*', '?' -> next.toString()
+                        '{' -> if (isQuantifier(pattern, index + 1)) "{" else null
+                        else -> null
                     }
-                    if (outerQuantifier && (group.unboundedQuantifier || group.alternation)) return true
+                    val outerUnbounded = outerQuantifier == "+" || outerQuantifier == "*" ||
+                        (outerQuantifier == "{" && isUnboundedQuantifier(pattern, index + 1))
+                    // A top-level `?` is a bounded optional group, not an
+                    // unbounded repeat. Keep rejecting nested optional
+                    // alternation (its parent may be quantified later), nested
+                    // unbounded repeats, and ambiguous alternation under +, *,
+                    // or an open-ended {m,} repeat.
+                    if ((group.unboundedQuantifier && outerQuantifier != null) ||
+                        (group.alternation &&
+                            (outerUnbounded || (outerQuantifier == "?" && groups.isNotEmpty())))
+                    ) return true
                 }
                 '+', '*' -> groups.lastOrNull()?.unboundedQuantifier = true
                 '{' -> if (isUnboundedQuantifier(pattern, index)) {

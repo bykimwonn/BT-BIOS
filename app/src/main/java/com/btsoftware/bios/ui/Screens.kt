@@ -1,6 +1,7 @@
 package com.btsoftware.bios.ui
 
 import android.Manifest
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,10 +22,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.btsoftware.bios.core.data.LedgerEntryEntity
-import com.btsoftware.bios.core.network.NetworkOperationResult
 import java.util.Locale
 
 @Composable
@@ -88,66 +90,110 @@ private fun SensorsScreen(data: UiData) {
     var verificationSource by rememberSaveable { mutableStateOf("ecocash") }
     var verificationPackage by rememberSaveable { mutableStateOf("") }
     var verificationEvidence by rememberSaveable { mutableStateOf("") }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        item { SectionTitle("Sensors & sources", "Package names remain disabled until verified through ADB/evidence.") }
+        item {
+            SectionTitle(
+                "Sensors & sources",
+                "Start with the essentials. Financial sources stay off until you verify the exact package.",
+            )
+        }
         item {
             Row {
-                ActionButton("Notification access", { data.vm.launchSetting(data.vm.container.settings.notificationListener()) })
-                ActionButton("Usage access", { data.vm.launchSetting(data.vm.container.settings.usageAccess()) })
+                ActionButton("Notification access (optional)", { data.vm.launchSetting(data.vm.container.settings.notificationListener()) })
+                ActionButton("Usage access (optional)", { data.vm.launchSetting(data.vm.container.settings.usageAccess()) })
             }
             Row {
-                ActionButton("App notifications", { data.vm.launchSetting(data.vm.container.settings.appNotifications()) })
-                ActionButton("Recover listener", { data.vm.recoverListener() })
+                ActionButton("Notification permission", { data.vm.launchSetting(data.vm.container.settings.appNotifications()) })
+                ActionButton("Fix notification listener", { data.vm.recoverListener() })
             }
         }
         items(sources, key = { it.id }) { source ->
+            val status = when {
+                source.enabled -> "On — verified source"
+                source.verified -> "Verified — currently off"
+                else -> "Off — not verified on this device"
+            }
             InfoCard(
                 source.label,
-                "verified=${source.verified}; enabled=${source.enabled}; packages=${source.packageCandidates.joinToString()}\n" +
-                    "Verification: ${source.verificationMethod ?: "not supplied"}",
+                if (showAdvanced) {
+                    "verified=${source.verified}; enabled=${source.enabled}; packages=${source.packageCandidates.joinToString()}\n" +
+                        "Expected check: ${source.verificationMethod ?: "not configured"}\n" +
+                        "Evidence: ${source.evidence ?: "none recorded"}"
+                } else {
+                    "$status\nNo messages are read until you verify the exact package and turn this on."
+                },
             )
             if (source.verified && !source.enabled) {
-                ActionButton("Enable verified source", { data.vm.enableNotificationSource(source.id) })
+                ActionButton(
+                    if (showAdvanced) "Enable verified source" else "Turn on",
+                    { data.vm.enableNotificationSource(source.id) },
+                )
             }
         }
         item {
-            SectionTitle("Record an ADB source verification", "Run adb shell dumpsys notification on the phone, then paste an excerpt containing the exact package. No command is run by BT BIOS.")
-            LabeledField("Source id", verificationSource, { verificationSource = it })
-            LabeledField("Exact package", verificationPackage, { verificationPackage = it })
-            LabeledField("ADB evidence excerpt", verificationEvidence, { verificationEvidence = it })
             ActionButton(
-                "Record attestation (leave source disabled)",
-                { data.vm.recordSourceVerification(verificationSource, verificationPackage, verificationEvidence) },
-                enabled = verificationSource.isNotBlank() && verificationPackage.isNotBlank() && verificationEvidence.isNotBlank(),
+                if (showAdvanced) "Hide advanced source settings" else "Advanced: verify a source",
+                { showAdvanced = !showAdvanced },
             )
-            SecondaryActionButton("Reset sources to unverified defaults", { data.vm.resetNotificationSources() })
-            InfoCard("Verification limit", "This records your ADB attestation; it does not independently prove package identity. Keep financial rules disabled until you have verified the package on the device.")
-        }
-        item {
-            InfoCard(
-                "Known HyperOS failure modes",
-                "The listener can be silently unbound, and battery/autostart settings can stop recovery. Use the shortcuts above, " +
-                    "then test after reboot, force-stop, and an app update. Force-stop cannot be undone by this app.",
-            )
+            if (showAdvanced) {
+                ActionButton("Refresh source list", { data.vm.refreshNotificationSources() })
+                SectionTitle(
+                    "Record an ADB source verification",
+                    "Run adb shell dumpsys notification on the phone, then paste an excerpt containing the exact package. BT BIOS does not run the command.",
+                )
+                LabeledField("Source id", verificationSource, { verificationSource = it })
+                LabeledField("Exact package", verificationPackage, { verificationPackage = it })
+                LabeledField("ADB evidence excerpt", verificationEvidence, { verificationEvidence = it })
+                ActionButton(
+                    "Record attestation (leave source disabled)",
+                    { data.vm.recordSourceVerification(verificationSource, verificationPackage, verificationEvidence) },
+                    enabled = verificationSource.isNotBlank() && verificationPackage.isNotBlank() && verificationEvidence.isNotBlank(),
+                )
+                SecondaryActionButton("Reset sources to unverified defaults", { data.vm.resetNotificationSources() })
+                InfoCard(
+                    "Verification limit",
+                    "This records your ADB attestation; it does not independently prove package identity. Keep financial rules disabled until you have verified the package on the device.",
+                )
+                InfoCard(
+                    "Known HyperOS failure modes",
+                    "The listener can be silently unbound, and battery/autostart settings can stop recovery. Use the shortcuts above, " +
+                        "then test after reboot, force-stop, and an app update. Force-stop cannot be undone by this app.",
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun RulesScreen(data: UiData) {
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            SectionTitle("Deterministic rules", "Hot reload is atomic; unresolved source references disable affected rules.")
+            SectionTitle(
+                "Deterministic rules",
+                "Rules run locally. A source that is not verified stays disabled; reload after changing a rule.",
+            )
             ActionButton("Reload rules", { data.vm.refreshRules() })
         }
         items(data.rules, key = { it.ruleId }) { rule ->
             InfoCard(
-                "${rule.ruleId} · ${if (rule.enabled) "enabled" else "disabled"}",
-                "priority=${rule.priority}; version=${rule.version}; sources=${rule.sourceRefs + rule.sourcePackages}\n" +
-                    "actions=${rule.actions.joinToString { it.type }}; ${rule.description}",
+                rule.ruleId,
+                if (showAdvanced) {
+                    "enabled=${rule.enabled}; priority=${rule.priority}; version=${rule.version}; " +
+                        "sources=${rule.sourceRefs + rule.sourcePackages}\n" +
+                        "actions=${rule.actions.joinToString { it.type }}; ${rule.description}"
+                } else {
+                    (if (rule.enabled) "Enabled for local review." else "Disabled or waiting for source verification.") +
+                        " ${rule.description}"
+                },
             )
         }
         item {
+            ActionButton(
+                if (showAdvanced) "Hide rule details" else "Advanced rule details",
+                { showAdvanced = !showAdvanced },
+            )
             InfoCard("Safety invariant", "No rule action can execute an arbitrary shell command. Dynamic shizuku_exec actions are rejected.")
         }
     }
@@ -244,34 +290,124 @@ private fun AiScreen(data: UiData) {
     var sha by rememberSaveable { mutableStateOf("") }
     var modelId by rememberSaveable { mutableStateOf("functiongemma-270m") }
     var prompt by rememberSaveable { mutableStateOf("Return a JSON commitment draft for review only.") }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var licenceReviewed by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val recommendedUrl =
+        "https://huggingface.co/litert-community/functiongemma-mobile-actions_q8_ekv1024.litertlm/" +
+            "resolve/main/mobile-actions_q8_ekv1024.litertlm"
+    val recommendedSha = "92109695f911d1872fa8ae07c1e3ff0ed70f2c3d1690d410ec6db8587c2ab409"
+    val manualModelValid = url.isNotBlank() && Regex("^[0-9a-fA-F]{64}$").matches(sha.trim())
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            SectionTitle("On-device AI", "FunctionGemma/LiteRT-LM is optional. CPU is the safe default; output is always unverified.")
+            SectionTitle("On-device AI", "Optional. Start with CPU; AI output is always a suggestion for review.")
             InfoCard(
-                "Download/connect procedure",
-                "1) Choose a licensed .litertlm file on Hugging Face and copy its /resolve/ URL. 2) Copy the repository SHA-256. " +
-                    "3) Paste both below and Download. 4) The app verifies size/hash into private storage. 5) Load, then run an offline test. " +
-                    "If verification fails, the file is deleted and NoOp remains active. Never import a partial file.",
+                "Guided CPU candidate",
+                "LiteRT Community FunctionGemma Mobile Actions, Q8, 284,426,240 bytes. " +
+                    "The publisher reports a Gemma licence and a SHA-256 for this exact file. " +
+                    "It is designed for mobile-action calls, not as a guaranteed BT BIOS financial extractor. " +
+                    "Compatibility with this phone and the app's LiteRT-LM runtime has not been verified.",
             )
-            LabeledField("Model /resolve/ URL", url, { url = it })
-            LabeledField("Expected SHA-256", sha, { sha = it })
-            LabeledField("Model id", modelId, { modelId = it })
-            ActionButton("Download & verify", { data.vm.downloadModel(url, sha, modelId) }, enabled = !data.busy)
+            SecondaryActionButton(
+                "Review model page and licence",
+                { uriHandler.openUri("https://huggingface.co/litert-community/functiongemma-mobile-actions_q8_ekv1024.litertlm") },
+            )
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = licenceReviewed, onCheckedChange = { licenceReviewed = it })
+                Text(
+                    "I reviewed the model page and licence",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            ActionButton(
+                "Download recommended CPU model & verify",
+                {
+                    data.vm.downloadModel(
+                        recommendedUrl,
+                        recommendedSha,
+                        "functiongemma-mobile-actions-cpu",
+                    )
+                },
+                enabled = licenceReviewed && !data.busy,
+            )
             if (data.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        items(data.models, key = { it.absolutePath }) { file ->
-            InfoCard("Installed model", file.absolutePath)
-            ActionButton("Load CPU model", { data.vm.loadModel(file.absolutePath, false) }, enabled = !data.busy)
-            SecondaryActionButton("Try requested GPU", { data.vm.loadModel(file.absolutePath, true) }, enabled = !data.busy)
+            Text(
+                "Nothing downloads until you review and tap the button. The app still requires HTTPS and checks the downloaded bytes against SHA-256.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         item {
-            Row {
-                ActionButton("Unload AI", { data.vm.unloadModel() })
-                Text("AI available=${data.aiAvailable}", style = MaterialTheme.typography.bodySmall)
+            Text("Installed models", style = MaterialTheme.typography.titleMedium)
+            if (data.models.isEmpty()) {
+                Text(
+                    "No model is installed. Offline rules and review remain available without AI.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                data.models.forEach { file ->
+                    InfoCard(
+                        file.parentFile?.name ?: file.name,
+                        "${file.length() / 1_000_000} MB · checksum verified when downloaded",
+                    )
+                    ActionButton(
+                        "Load on CPU",
+                        { data.vm.loadModel(file.absolutePath, false) },
+                        enabled = !data.busy,
+                    )
+                }
             }
-            LabeledField("Bounded review prompt", prompt, { prompt = it })
-            ActionButton("Ask local model", { data.vm.askAi(prompt) }, enabled = data.aiAvailable && !data.busy)
-            InfoCard("Validation gate", "AI cannot confirm a transaction or commitment. JSON/schema validation and user review are mandatory.")
+            Row {
+                ActionButton("Use offline engine", { data.vm.unloadModel() }, enabled = !data.busy)
+                Text(
+                    if (data.aiAvailable) "AI loaded on ${data.vm.container.ai.backend}" else "AI not loaded; offline rules are active",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        item {
+            SectionTitle("Test local AI", "Test only; never let AI confirm a transaction or commitment.")
+            LabeledField("Review prompt", prompt, { prompt = it })
+            ActionButton(
+                "Ask local AI",
+                { data.vm.askAi(prompt) },
+                enabled = data.aiAvailable && !data.busy,
+            )
+            InfoCard(
+                "Review required",
+                "AI output is not automatically trusted. JSON/schema validation and your review are mandatory; deterministic rules remain the fallback.",
+            )
+        }
+        item {
+            ActionButton(
+                if (showAdvanced) "Hide advanced model setup" else "Advanced: manual model setup",
+                { showAdvanced = !showAdvanced },
+            )
+            if (showAdvanced) {
+                SectionTitle("Manual model setup", "For another verified .litertlm bundle; GPU is optional and may fall back to CPU.")
+                LabeledField("Model /resolve/ URL (HTTPS)", url, { url = it })
+                LabeledField("Expected SHA-256", sha, { sha = it })
+                LabeledField("Model id", modelId, { modelId = it })
+                ActionButton(
+                    "Download & verify manual model",
+                    { data.vm.downloadModel(url.trim(), sha.trim(), modelId.trim()) },
+                    enabled = manualModelValid && !data.busy,
+                )
+                Text(
+                    "Enter a complete HTTPS /resolve/ URL and the 64-character SHA-256 from the model publisher. Review provenance and licence first.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (data.models.isNotEmpty()) {
+                    Text("Optional GPU test", style = MaterialTheme.typography.titleSmall)
+                    data.models.forEach { file ->
+                        SecondaryActionButton(
+                            "Try GPU for ${file.parentFile?.name ?: file.name}",
+                            { data.vm.loadModel(file.absolutePath, true) },
+                            enabled = !data.busy,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -298,69 +434,122 @@ private fun NetworkScreen(data: UiData) {
     var ssid by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var netId by rememberSaveable { mutableStateOf("") }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     val snapshot = data.network
+    val currentName = snapshot?.current?.let { it.ssid ?: it.transport } ?: "not reported"
+    val bestName = snapshot?.recommendation?.best?.let { it.ssid ?: it.transport } ?: "none reported"
+    val status = when {
+        snapshot == null -> "Not refreshed yet. Tap Refresh to ask Android for current network details."
+        snapshot.current == null -> "No current network was reported. Android may restrict network details; this does not prove that Wi-Fi is off."
+        else -> "Current network: $currentName\nBest visible validated network: $bestName\nAndroid decides whether to switch."
+    }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            SectionTitle("Network manager", "Scores validated networks and can bind app sockets. Android/OEM controls actual Wi-Fi switching.")
-            InfoCard(
-                "Current / recommendation",
-                "current=${snapshot?.current?.ssid ?: "unknown"}; best=${snapshot?.recommendation?.best?.ssid ?: "unknown"}\n" +
-                    "${snapshot?.recommendation?.reason ?: "Tap Refresh"}",
-            )
+            SectionTitle("Network", "Use Android's Wi-Fi settings for routine connections. BT BIOS cannot override Android's password policy.")
+            InfoCard("Connection status", status)
             Row {
                 ActionButton("Refresh", { data.vm.refreshNetwork() })
-                ActionButton("Bind best", { data.vm.bindBestNetwork() })
-                SecondaryActionButton("Unbind", { data.vm.unbindNetwork() })
+                ActionButton("Open Wi-Fi settings", { data.vm.launchSetting(data.vm.container.settings.wifi()) })
             }
-            ActionButton("Open Wi-Fi settings", { data.vm.launchSetting(data.vm.container.settings.wifi()) })
         }
         item {
-            InfoCard(
-                "Password policy — important",
-                "Android 10+ does not allow a normal app to silently connect or read saved passwords. BT BIOS does not guess or trial a series of passwords. " +
-                    "Use Android's saved-network reconnect, a one-time user-approved add, or the settings shortcut. " +
-                    "A privileged saved-network reconnect by id is optional and unverified on HyperOS.",
+            ActionButton(
+                if (showAdvanced) "Hide advanced network controls" else "Advanced network controls",
+                { showAdvanced = !showAdvanced },
             )
-            LabeledField("SSID", ssid, { ssid = it })
-            LabeledField("New WPA2 password (one explicit use)", password, { password = it }, password = true)
-            ActionButton("Suggest to Android", { data.vm.suggestNetwork(ssid, password.ifBlank { null }) })
-            ActionButton("Add with system approval", { data.onAddNetwork(ssid, password) }, enabled = ssid.isNotBlank() && password.length >= 8)
-            LabeledField("Saved network id (optional)", netId, { netId = it })
-            ActionButton("Reconnect saved id via Shizuku", { data.vm.reconnectSaved(netId.toIntOrNull() ?: -1) }, enabled = netId.toIntOrNull() != null)
-        }
-        item {
-            Text("Visible candidates", style = MaterialTheme.typography.titleMedium)
-        }
-        items(snapshot?.candidates.orEmpty(), key = { it.id }) { candidate ->
-            InfoCard(
-                candidate.ssid ?: candidate.transport,
-                "transport=${candidate.transport}; validated=${candidate.validated}; metered=${candidate.metered}; rssi=${candidate.signalRssi}",
-            )
+            if (showAdvanced) {
+                InfoCard(
+                    "Advanced network controls",
+                    "Binding affects only this app's sockets; it does not switch system Wi-Fi. Saved-network reconnect via Shizuku is optional and unverified on HyperOS.",
+                )
+                Row {
+                    ActionButton("Bind best network", { data.vm.bindBestNetwork() })
+                    SecondaryActionButton("Unbind app sockets", { data.vm.unbindNetwork() })
+                }
+                InfoCard(
+                    "Password policy — important",
+                    "Android 10+ does not allow a normal app to silently connect or read saved passwords. BT BIOS does not guess or trial passwords. " +
+                        "Use Android's saved-network reconnect, a one-time user-approved add, or the settings shortcut.",
+                )
+                LabeledField("SSID", ssid, { ssid = it })
+                LabeledField("New WPA2 password (one explicit use)", password, { password = it }, password = true)
+                ActionButton(
+                    "Suggest to Android",
+                    { data.vm.suggestNetwork(ssid, password.ifBlank { null }) },
+                    enabled = ssid.isNotBlank(),
+                )
+                ActionButton(
+                    "Add with system approval",
+                    { data.onAddNetwork(ssid, password) },
+                    enabled = ssid.isNotBlank() && password.length >= 8,
+                )
+                LabeledField("Saved network id (optional)", netId, { netId = it })
+                ActionButton(
+                    "Reconnect saved id via Shizuku",
+                    { data.vm.reconnectSaved(netId.toIntOrNull() ?: -1) },
+                    enabled = netId.toIntOrNull() != null,
+                )
+                if (snapshot?.candidates?.isNotEmpty() == true) {
+                    Text("Visible candidates (technical details)", style = MaterialTheme.typography.titleSmall)
+                    snapshot.candidates.forEach { candidate ->
+                        InfoCard(
+                            candidate.ssid ?: candidate.transport,
+                            "transport=${candidate.transport}; validated=${candidate.validated}; metered=${candidate.metered}; rssi=${candidate.signalRssi}",
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun HealthScreen(data: UiData) {
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    val heartbeat = data.health
+    val listenerExplanation = when (heartbeat?.listenerState) {
+        "BOUND" -> "The notification listener is bound."
+        "DISCONNECTED" -> "The notification listener is disconnected; recovery may be needed."
+        "RECOVERY_REQUESTED" -> "Listener recovery has been requested."
+        else -> "Listener state is not confirmed yet. This is not proof that access is off; check notification access or recover it."
+    }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            SectionTitle("Background health", "WorkManager watchdog is approximate and can be deferred by Doze or Xiaomi power settings.")
+            SectionTitle(
+                "Background health",
+                "Android and HyperOS can defer background work. The watchdog is approximate, not a guarantee.",
+            )
             InfoCard(
-                "Latest heartbeat",
-                data.health?.let { "state=${it.serviceState}; listener=${it.listenerState}; queue=${it.queueDepth}; time=${it.createdAtUtcMillis}" }
-                    ?: "No heartbeat yet",
+                "Current status",
+                (heartbeat?.serviceState ?: "Service state not reported") + "\n" + listenerExplanation +
+                    "\nPending queue: ${heartbeat?.queueDepth ?: data.queueDepth}",
             )
             Row {
                 ActionButton("Start visible service", { data.vm.startForegroundService() })
-                SecondaryActionButton("Stop service", { data.vm.stopForegroundService() })
+                ActionButton("Battery settings", { data.vm.launchSetting(data.vm.container.settings.battery()) })
             }
-            ActionButton("Recover notification listener", { data.vm.recoverListener() })
-            ActionButton("HyperOS autostart shortcut", { data.vm.launchSetting(data.vm.container.settings.hyperOsAutostart()) })
-            ActionButton("Battery settings", { data.vm.launchSetting(data.vm.container.settings.battery()) })
-            ActionButton("Exact alarm settings", { data.vm.launchSetting(data.vm.container.settings.exactAlarms()) })
+            Row {
+                ActionButton("Recover notification listener", { data.vm.recoverListener() })
+                ActionButton("Reload rules", { data.vm.refreshRules() })
+            }
         }
-        items(data.logs, key = { it.logId }) { log ->
-            InfoCard("${log.level} · ${log.subsystem}", log.message)
+        item {
+            ActionButton(
+                if (showAdvanced) "Hide advanced health tools" else "Advanced health tools and diagnostics",
+                { showAdvanced = !showAdvanced },
+            )
+            if (showAdvanced) {
+                SecondaryActionButton("Stop visible service", { data.vm.stopForegroundService() })
+                ActionButton("HyperOS autostart", { data.vm.launchSetting(data.vm.container.settings.hyperOsAutostart()) })
+                ActionButton("Exact alarm settings", { data.vm.launchSetting(data.vm.container.settings.exactAlarms()) })
+                InfoCard(
+                    "Diagnostic log",
+                    "Earlier errors remain here for diagnosis; they are not cleared automatically. Reload rules after a fix and test on the device.",
+                )
+                data.logs.forEach { log ->
+                    InfoCard("${log.level} · ${log.subsystem}", log.message)
+                }
+            }
         }
     }
 }
@@ -389,27 +578,98 @@ private fun EventsScreen(data: UiData) {
 
 @Composable
 private fun SettingsScreen(data: UiData) {
+    val permissions by data.vm.permissionStatus.collectAsState()
+    val apiRunning by data.vm.apiRunning.collectAsState()
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            SectionTitle("Settings & direct shortcuts", "Every required system setting has an in-app button or exact deep link with fallback.")
-            ActionButton("Notification access", { data.vm.launchSetting(data.vm.container.settings.notificationListener()) })
-            ActionButton("Usage access", { data.vm.launchSetting(data.vm.container.settings.usageAccess()) })
-            ActionButton("App notifications", { data.vm.launchSetting(data.vm.container.settings.appNotifications()) })
-            ActionButton("Battery optimization", { data.vm.launchSetting(data.vm.container.settings.battery()) })
-            ActionButton("Exact alarms", { data.vm.launchSetting(data.vm.container.settings.exactAlarms()) })
-            ActionButton("Wi-Fi", { data.vm.launchSetting(data.vm.container.settings.wifi()) })
-            ActionButton("HyperOS autostart", { data.vm.launchSetting(data.vm.container.settings.hyperOsAutostart()) })
-            ActionButton("BT BIOS app details", { data.vm.launchSetting(data.vm.container.settings.appDetails()) })
-            PermissionButton(Manifest.permission.POST_NOTIFICATIONS, "Grant notification permission")
-            PermissionButton(Manifest.permission.ACCESS_FINE_LOCATION, "Grant precise location for Wi-Fi features")
-            PermissionButton(Manifest.permission.READ_PHONE_STATE, "Grant optional call-state permission")
+            SectionTitle(
+                "Settings",
+                "Start with the permissions that affect reminders and notifications. Everything else is optional.",
+            )
         }
         item {
-            InfoCard("Local API", "Loopback 127.0.0.1:7777 only; bearer token required; no shell/exec endpoint. Rotate the token and copy it once.")
-            ActionButton("Rotate local API token", { data.vm.rotateApiToken() })
-            ActionButton("Start local API", { data.vm.startLocalApi() })
-            SecondaryActionButton("Stop local API", { data.vm.stopLocalApi() })
-            InfoCard("Retention defaults", "Events 60 days; raw notifications 30 days; debug 7 days; queue terminal 7 days; commitments archive 90 days.")
+            val notificationStatus = when {
+                permissions.notificationsGranted && permissions.notificationsEnabled -> "Allowed"
+                permissions.notificationsGranted -> "Permission granted, but Android notifications are off"
+                else -> "Not fully allowed"
+            }
+            InfoCard(
+                "Notifications · $notificationStatus",
+                "Allows reminders and review alerts. You can continue without them; optional access is never required.",
+            )
+            if (Build.VERSION.SDK_INT >= 33 && !permissions.notificationsGranted) {
+                PermissionButton(
+                    Manifest.permission.POST_NOTIFICATIONS,
+                    "Allow notifications",
+                    onResult = { data.vm.onNotificationPermissionResult(it) },
+                )
+            } else {
+                ActionButton(
+                    "Open notification settings",
+                    { data.vm.launchSetting(data.vm.container.settings.appNotifications()) },
+                )
+            }
+        }
+        item {
+            InfoCard(
+                "Notification access · ${if (permissions.listenerEnabled) "Allowed" else "Not allowed"}",
+                "Lets BT BIOS read notifications from other apps. This is optional; each message source still needs its own verification.",
+            )
+            ActionButton(
+                if (permissions.listenerEnabled) "Check notification access" else "Open notification access",
+                { data.vm.launchSetting(data.vm.container.settings.notificationListener()) },
+            )
+        }
+        item {
+            InfoCard(
+                "Background and battery",
+                "Android and HyperOS can pause background work. Open battery settings if reminders stop; no root or hidden privilege is used.",
+            )
+            ActionButton(
+                "Open battery settings",
+                { data.vm.launchSetting(data.vm.container.settings.battery()) },
+            )
+        }
+        item {
+            ActionButton(
+                if (showAdvanced) "Hide advanced settings" else "Advanced settings",
+                { showAdvanced = !showAdvanced },
+                modifier = Modifier.testTag("settings_advanced"),
+            )
+        }
+        if (showAdvanced) {
+            item {
+                SectionTitle("Advanced", "Optional controls for power users. They are not needed for basic use.")
+                ActionButton("Usage access (optional)", { data.vm.launchSetting(data.vm.container.settings.usageAccess()) })
+                ActionButton("Exact alarms (optional)", { data.vm.launchSetting(data.vm.container.settings.exactAlarms()) })
+                ActionButton("Wi-Fi settings", { data.vm.launchSetting(data.vm.container.settings.wifi()) })
+                ActionButton("HyperOS autostart", { data.vm.launchSetting(data.vm.container.settings.hyperOsAutostart()) })
+                ActionButton("BT BIOS app details", { data.vm.launchSetting(data.vm.container.settings.appDetails()) })
+            }
+            item {
+                InfoCard(
+                    "Optional permissions",
+                    "Precise location is only for Wi-Fi features. Call-state access is only for call-related features. You can deny either.",
+                )
+                PermissionButton(Manifest.permission.ACCESS_FINE_LOCATION, "Allow precise location (optional)")
+                PermissionButton(Manifest.permission.READ_PHONE_STATE, "Allow call state (optional)")
+            }
+            item {
+                InfoCard(
+                    "Local API · ${if (apiRunning) "running" else "stopped"}",
+                    "Loopback only (127.0.0.1:7777), with a bearer token and no shell/exec endpoint. Start or rotate copies the token to your clipboard once instead of leaving it in screen text. Rotate any token exposed in a screenshot.",
+                )
+                ActionButton("Start local API", { data.vm.startLocalApi() }, enabled = !apiRunning)
+                SecondaryActionButton("Stop local API", { data.vm.stopLocalApi() }, enabled = apiRunning)
+                ActionButton("Rotate local API token", { data.vm.rotateApiToken() })
+            }
+            item {
+                InfoCard(
+                    "Retention defaults",
+                    "Events 60 days; raw notifications 30 days; debug 7 days; queue terminal 7 days; commitments archive 90 days.",
+                )
+            }
         }
     }
 }
@@ -418,14 +678,38 @@ private fun SettingsScreen(data: UiData) {
 private fun BackupScreen(data: UiData) {
     var path by rememberSaveable { mutableStateOf("") }
     var secret by rememberSaveable { mutableStateOf("") }
+    val secretReady = secret.length >= 12
+    val pathReady = path.isNotBlank()
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
-            SectionTitle("Encrypted backup & restore", "The recovery secret is never stored. Losing it makes encrypted backups unrestorable.")
-            LabeledField("Backup file path", path, { path = it })
-            LabeledField("Recovery secret", secret, { secret = it }, password = true)
-            ActionButton("Create encrypted backup", { data.vm.createBackup(path, secret) }, enabled = secret.length >= 12)
-            ActionButton("Restore encrypted backup", { data.vm.restoreBackup(path, secret) }, enabled = path.isNotBlank() && secret.length >= 12)
-            InfoCard("Privacy", "Backups contain private financial/commitment data and are encrypted with AES-GCM using a PBKDF2-derived key.")
+            SectionTitle(
+                "Encrypted backup & restore",
+                "The recovery secret is never stored. Losing it makes encrypted backups unrestorable.",
+            )
+            LabeledField("Backup file path (optional for a new backup)", path, { path = it })
+            LabeledField("Recovery secret (at least 12 characters)", secret, { secret = it }, password = true)
+            InfoCard(
+                "What is needed",
+                when {
+                    !secretReady -> "Enter a recovery secret with at least 12 characters to enable backup or restore."
+                    !pathReady -> "For restore, enter the existing backup file path. For a new backup, you can leave the path blank to use private app storage."
+                    else -> "Ready. Create a new backup, or restore the file at the entered path after checking its contents."
+                },
+            )
+            ActionButton(
+                "Create encrypted backup",
+                { data.vm.createBackup(path, secret) },
+                enabled = secretReady && !data.busy,
+            )
+            ActionButton(
+                "Restore encrypted backup",
+                { data.vm.restoreBackup(path, secret) },
+                enabled = pathReady && secretReady && !data.busy,
+            )
+            InfoCard(
+                "Privacy",
+                "Backups contain private financial/commitment data and are encrypted with AES-GCM using a PBKDF2-derived key. Restore replaces app data only after validation.",
+            )
         }
     }
 }

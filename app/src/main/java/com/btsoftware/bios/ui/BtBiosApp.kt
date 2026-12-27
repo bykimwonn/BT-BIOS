@@ -5,15 +5,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.btsoftware.bios.BtBiosViewModel
 import com.btsoftware.bios.DatabaseState
 import com.btsoftware.bios.core.data.CommitmentEntity
@@ -181,22 +179,7 @@ fun BtBiosApp(vm: BtBiosViewModel, onAddNetwork: (String, String) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().height(58.dp).padding(top = 4.dp).testTag("nav_row")
-        ) {
-            items(Screen.entries, key = { it.route }) { item ->
-                Button(
-                    onClick = { route = item.route },
-                    modifier = Modifier.padding(end = 4.dp).testTag("nav_${item.route}"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (item == screen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (item == screen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                ) {
-                    Text(item.shortTitle, maxLines = 1, fontSize = 11.sp)
-                }
-            }
-        }
+        ScreenNavigation(screen = screen, onNavigate = { route = it.route })
         HorizontalDivider()
         Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
             ScreenContent(data, screen)
@@ -207,5 +190,33 @@ fun BtBiosApp(vm: BtBiosViewModel, onAddNetwork: (String, String) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+@Composable
+private fun ScreenNavigation(screen: Screen, onNavigate: (Screen) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Button(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().testTag("nav_row"),
+        ) {
+            Text("Go to: ${screen.shortTitle}  ▾", maxLines = 1)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            Screen.entries.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.title) },
+                    onClick = {
+                        expanded = false
+                        onNavigate(item)
+                    },
+                    modifier = Modifier.testTag("nav_${item.route}"),
+                )
+            }
+        }
     }
 }

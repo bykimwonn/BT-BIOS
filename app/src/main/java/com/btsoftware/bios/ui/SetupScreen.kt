@@ -48,7 +48,7 @@ fun SetupScreen(
         }
         item {
             Text(
-                "Set up private, local intelligence. You choose which permissions to grant; optional Shizuku and background access are never required.",
+                "Set up private, local intelligence. Choose only the permissions you want; advanced access is optional.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -73,7 +73,7 @@ fun SetupScreen(
                         Text("Retry storage")
                     }
                     Text(
-                        "No database reset is performed automatically. If this continues, use Android’s app info and logcat output to diagnose the error.",
+                        "Your existing encrypted data has not been reset or decrypted by Retry. If this continues, capture Android logcat output. Do not uninstall or reinstall without a verified backup.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

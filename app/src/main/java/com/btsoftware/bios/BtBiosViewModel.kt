@@ -161,7 +161,8 @@ class BtBiosViewModel(application: Application) : AndroidViewModel(application) 
             { overrides -> container.ruleStore.reload(overrides) },
             { error -> Result.failure(error) },
         )
-        rules.value = result.getOrElse { emptyList() }
+        val previousRules = rules.value
+        rules.value = result.getOrElse { previousRules }
         message.value = result.fold(
             { "Rules loaded: ${it.size}; unresolved sources remain disabled" },
             { "Rule reload failed; previous rules retained: ${it.message}" },
@@ -424,9 +425,22 @@ class BtBiosViewModel(application: Application) : AndroidViewModel(application) 
 
     fun rotateApiToken() {
         val token = container.apiTokens.rotateToken()
-        // Return the token once to the user; never put it in logs or a flow.
-        message.value = "API token rotated. Copy it now: $token"
+        val copied = copyApiTokenToClipboard(token)
+        // Never put the bearer token in logs or the persistent UI message flow.
+        message.value = if (copied) {
+            "API token rotated and copied to the clipboard. The previous token no longer works."
+        } else {
+            "API token rotated, but the clipboard could not be updated. Rotate again to get a new token."
+        }
     }
+
+    private fun copyApiTokenToClipboard(token: String): Boolean = runCatching {
+        val clipboard = getApplication<BtBiosApplication>()
+            .getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(
+            android.content.ClipData.newPlainText("BT BIOS local API token", token),
+        )
+    }.isSuccess
 
     fun createBackup(path: String, secret: String) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
@@ -450,7 +464,12 @@ class BtBiosViewModel(application: Application) : AndroidViewModel(application) 
             val token = container.apiTokens.ensureToken()
             container.localApi.start()
             apiRunning.value = true
-            message.value = "Loopback API started on 127.0.0.1:7777. Bearer token (copy once): $token"
+            val copied = copyApiTokenToClipboard(token)
+            message.value = if (copied) {
+                "Loopback API started on 127.0.0.1:7777. Bearer token copied to the clipboard; it is not shown here."
+            } else {
+                "Loopback API started on 127.0.0.1:7777, but the token could not be copied. Rotate the token and try again."
+            }
         }.onFailure { message.value = "Could not start local API: ${it.message}" }
     }
 
