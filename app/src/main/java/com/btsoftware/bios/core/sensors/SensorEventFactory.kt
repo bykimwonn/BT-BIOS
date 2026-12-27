@@ -17,7 +17,7 @@ object SensorEventFactory {
         Notification.EXTRA_SUB_TEXT,
         Notification.EXTRA_INFO_TEXT,
         Notification.EXTRA_SUMMARY_TEXT,
-        Notification.EXTRA_PERSON,
+        Notification.EXTRA_PEOPLE,
     )
 
     fun fromNotification(sbn: StatusBarNotification): RawSensorEvent? {
@@ -35,7 +35,7 @@ object SensorEventFactory {
             ?: values[Notification.EXTRA_SUMMARY_TEXT])?.take(4_096)
         if (title == null && body == null) return null
         val packageName = sbn.packageName
-        val sender = values[Notification.EXTRA_PERSON]?.take(512)
+        val sender = values[Notification.EXTRA_PEOPLE]?.take(512)
         val notificationKey = if (Build.VERSION.SDK_INT >= 29) sbn.key else sbn.postTime.toString()
         val idempotency = "notif:$packageName:$notificationKey:${sbn.id}"
         return RawSensorEvent(
